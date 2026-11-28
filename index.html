@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101827">
+<title>الجاسوس</title>
+<style>
+:root{--bg:#101827;--panel:#1b2940;--panel2:#263a55;--text:#f4f7fb;--muted:#adbbcf;--a:#55d6be;--red:#ff7777;--gold:#ffd166}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif;line-height:1.65}
+header{text-align:center;padding:20px 12px;background:linear-gradient(135deg,#172b48,#234768)}
+h1{margin:0;font-size:30px}header p{margin:4px;color:var(--muted)}
+main{max-width:720px;margin:auto;padding:13px}.card{background:var(--panel);border:1px solid #354a66;border-radius:16px;padding:17px;margin:12px 0}
+h2{font-size:21px;margin:0 0 12px}h3{margin:8px 0}label{display:block;color:var(--muted);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:12px;border-radius:10px;border:1px solid #405673;background:#101d30;color:white;font-size:16px}
+textarea{min-height:90px}button{border:0;border-radius:11px;padding:13px 15px;font-size:16px;font-weight:bold;background:var(--a);color:#10202c;cursor:pointer}
+button.alt{background:var(--panel2);color:white;border:1px solid #405673}button.gold{background:var(--gold)}button:disabled{opacity:.4}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.actions button{flex:1;min-width:120px}
+.hidden{display:none!important}.muted{color:var(--muted)}.center{text-align:center}.big{font-size:24px;font-weight:bold}
+.note{background:#142e40;border:1px solid #2c6673;border-radius:11px;padding:12px;margin:12px 0}
+.warn{background:#392d20;border-color:#80602e}.good{background:#17382f;border-color:#2c7862}
+.pill{display:inline-block;background:#30455f;padding:3px 10px;border-radius:30px;font-size:13px}
+.choice{display:block;width:100%;text-align:right;margin:8px 0;background:var(--panel2);color:white;border:1px solid #405673}
+.choice.sel{border:2px solid var(--a);background:#1b4a49}
+.row{display:flex;justify-content:space-between;gap:8px;padding:10px;background:var(--panel2);border-radius:9px;margin:6px 0}
+.progress{height:7px;background:#0c1522;border-radius:9px;overflow:hidden;margin:12px 0}.progress>div{height:100%;background:var(--a);width:0}
+.small{font-size:13px}
+.catgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px}.catgrid label{display:flex;align-items:center;gap:6px;background:#142238;padding:7px;border-radius:8px}.catgrid input{width:auto}
+</style>
+</head>
+<body>
+<header><h1>🕵️ الجاسوس</h1><p>اكتشفوا الجاسوس قبل أن يكتشف الكلمة السرية</p></header>
+<main>
+<section id="setup" class="card">
+<h2>⚙️ إعداد اللعبة</h2>
+<label>عدد اللاعبين (3–20)</label><input id="n" type="number" min="3" max="20" value="6">
+<label>عدد الجواسيس</label><select id="spies"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+<label>عدد الجولات</label><select id="rounds"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
+<label>الفئات</label><select id="catMode"><option value="all">كل الفئات</option><option value="pick">اختيار فئات</option></select>
+<div id="cats" class="catgrid hidden"></div>
+<label>أسماء اللاعبين (اسم في كل سطر)</label><textarea id="names" placeholder="أحمد&#10;سارة&#10;علي&#10;ليلى&#10;محمد&#10;نور"></textarea>
+<div class="note small">الجاسوس لا يرى الفئة أو الموضوع الفرعي أو الكلمة. يحصل على أربعة اختيارات للتخمين فقط إذا كُشف.</div>
+<button style="width:100%" onclick="start()">ابدأ اللعبة</button><p id="err" style="color:var(--red)"></p>
+</section>
+<section id="roles" class="card hidden center">
+<h2>🔐 توزيع الأدوار</h2><div class="progress"><div id="rp"></div></div><span class="pill" id="rc"></span>
+<p class="big" id="rname"></p><div id="reveal" class="note hidden"><div class="big" id="rtitle"></div><p id="rinfo"></p></div>
+<button id="showRole" onclick="revealRole()">اكشف دوري</button><button id="nextRole" class="alt hidden" onclick="roleNext()">إخفاء وتسليم الهاتف</button>
+</section>
+<section id="round" class="card hidden">
+<h2 id="roundHead"></h2><div class="note"><b>الفئة:</b> <span id="catName"></span><br><b>الموضوع الفرعي:</b> <span id="subName"></span><br><b>الكلمة:</b> <span class="big" id="secret"></span></div>
+<p class="small muted">لا تعرض هذه الشاشة على الجاسوس.</p><button style="width:100%" onclick="questionsStart()">ابدأ الأسئلة</button>
+</section>
+<section id="questions" class="card hidden">
+<h2>💬 جولة الأسئلة</h2><p class="muted">كل لاعب يسأل اللاعب التالي في الترتيب. الجميع يسأل ويتلقى سؤالاً مرة واحدة.</p>
+<div class="progress"><div id="qp"></div></div><span class="pill" id="qc"></span>
+<div class="note center"><p class="muted">السائل</p><div class="big" id="asker"></div><p class="muted">يسأل</p><div class="big" id="target" style="color:var(--a)"></div></div>
+<p class="small muted">اطرحوا أسئلة مفتوحة مرتبطة بالموضوع من دون ذكر الكلمة السرية مباشرة.</p>
+<button style="width:100%" onclick="questionNext()">انتهى السؤال ← التالي</button>
+</section>
+<section id="discussion" class="card hidden"><h2>🗣️ النقاش المفتوح</h2><p>ناقشوا الإجابات. يمكن لكل لاعب أن يطلب من لاعب آخر توضيح إجابته.</p><div class="note">حاولوا اكتشاف من لا يعرف الموضوع من خلال إجاباته.</div><button style="width:100%" onclick="voteStart(false)">ابدأ التصويت</button></section>
+<section id="voting" class="card hidden">
+<h2>🗳️ التصويت السري</h2><div class="progress"><div id="vp"></div></div><span class="pill" id="vc"></span><h3 id="voter"></h3>
+<p>اختر من تشتبه بأنه الجاسوس:</p><div id="voteOptions"></div><button style="width:100%" onclick="voteSubmit()">تأكيد التصويت</button><p id="ve" style="color:var(--red)"></p>
+</section>
+<section id="results" class="card hidden"><h2>📊 نتيجة التصويت</h2><div id="resultList"></div>
+<div id="tie" class="note warn hidden">تعادل! أُعيدوا التصويت بين المتعادلين فقط.</div><button id="revote" class="gold hidden" style="width:100%" onclick="voteStart(true)">إعادة التصويت</button>
+<div id="confirm" class="note hidden"><h3 id="accused"></h3><p>هل هذا اللاعب هو الجاسوس؟</p><div class="actions"><button onclick="accuse(true)">نعم، هو الجاسوس</button><button class="alt" onclick="accuse(false)">لا، ليس الجاسوس</button></div></div>
+<button id="continue" class="hidden" style="width:100%" onclick="questionsStart()">متابعة الأسئلة</button>
+</section>
+<section id="guess" class="card hidden"><h2>🎯 فرصة تخمين الجاسوس</h2><div class="note warn">تم كشف الجاسوس. اختر الكلمة السرية من بين الخيارات.</div><h3 id="spyName"></h3><div id="guessOptions"></div><button id="guessBtn" disabled style="width:100%" onclick="guessSubmit()">تأكيد التخمين</button></section>
+<section id="roundResult" class="card hidden center"><h2 id="winnerTitle"></h2><div class="note" id="winnerInfo"></div><button style="width:100%" onclick="roundNext()">الجولة التالية</button></section>
+<section id="final" class="card hidden center"><h2>🏆 انتهت اللعبة</h2><div id="finalInfo"></div><button style="width:100%" onclick="location.reload()">لعبة جديدة</button></section>
+</main>
+<script>
+const DB={
+"معلومات عامة":{"المنزل":"ثلاجة،غسالة،مصباح،مرآة،ساعة،مروحة،كنبة،خزانة،سجادة،مفتاح،وسادة،ستارة","الطعام":"بيتزا،مقلوبة،كبة،حمص،فلافل،شاورما،سلطة،فشار،كنافة،شوكولاتة،عسل،خبز","المهن":"طبيب،مهندس،معلم،طيار،محامي،مزارع،نجار،خباز،مصور،ممرض،صحفي،مترجم","الأدوات":"مطرقة،مفك،مقص،فرشاة،مقياس،مسمار،حبل،مظلة،حقيبة،منظار،بوصلة،قفل","الملابس":"معطف،قميص،بنطال،حذاء،قبعة،وشاح،جوارب،قفازات،فستان،حزام،نظارات","المواصلات":"سيارة،حافلة،قطار،دراجة،طائرة،سفينة،غواصة،شاحنة،مروحية،قارب،مترو"},
+"العلوم والتكنولوجيا":{"الفضاء":"الشمس،القمر،المريخ،المشتري،زحل،مذنب،ثقب أسود،مجرة،كسوف،نيزك،تلسكوب","الفيزياء":"الجاذبية،مغناطيس،ضوء،صوت،احتكاك،طاقة،حرارة،كهرباء،ضغط،سرعة،كتلة،ذرة","الكيمياء":"أكسجين،هيدروجين،كربون،حديد،ذهب،فضة،ملح،حمض،ماء،زئبق،هيليوم،نحاس","الأحياء":"خلية،بكتيريا،فيروس،حمض نووي،قلب،رئة،دماغ،عصب،إنزيم،بروتين،جين،كروموسوم","الحاسوب":"معالج،ذاكرة،خادم،شبكة،خوارزمية،برنامج،قاعدة بيانات،روبوت،شاشة،تطبيق،ذكاء اصطناعي"},
+"الجغرافيا والأماكن":{"الدول":"لبنان،مصر،اليابان،البرازيل،أستراليا،كندا،الهند،ألمانيا،إيطاليا،تركيا،الأرجنتين،النرويج،المغرب،الصين","العواصم":"بيروت،القاهرة،طوكيو،باريس،لندن،روما،مدريد،أنقرة،بغداد،عمان،الرياض،أوتاوا،برلين","المعالم":"الأهرامات،برج إيفل،سور الصين،الكولوسيوم،تاج محل،تمثال الحرية،البتراء،برج خليفة،بيغ بن،ماتشو بيتشو","الطبيعة":"غابة،صحراء،شلال،بحيرة،نهر،جبل،جزيرة،بركان،كهف،شاطئ،وادي،شعاب مرجانية","البحار":"المتوسط،الأحمر،الأسود،الهادئ،الأطلسي،الهندي،بحر العرب،قزوين،بحر الشمال"},
+"التاريخ والحضارات":{"الحضارات":"المصرية،الرومانية،اليونانية،الفينيقية،البابلية،الآشورية،الفارسية،المايا،الإنكا،السومرية","شخصيات":"ابن سينا،ابن خلدون،صلاح الدين،الإسكندر الأكبر،يوليوس قيصر،كليوباترا،نابليون،أرسطو،الخوارزمي،ابن بطوطة","العصور":"العصر الحجري،البرونزي،الحديدي،الوسطى،النهضة،الصناعي،الحديث،الرقمي","آثار":"بعلبك،تدمر،البتراء،أهرامات الجيزة،قرطاج،بومبي،أبو سمبل،أفسس"},
+"الفن والترفيه":{"الموسيقى":"بيانو،كمان،عود،غيتار،ناي،طبلة،تشيلو،ساكسفون،أوبرا،فلوت،دف","السينما":"فيلم،مسلسل،مخرج،ممثل،كاميرا،سيناريو،مؤثرات،رسوم متحركة،وثائقي،مونتاج","الفنون":"لوحة،نحت،رسم،تصوير،خزف،خط عربي،فسيفساء،معرض،تمثال،فرشاة","الكتب":"رواية،قصيدة،مسرحية،قصة قصيرة،موسوعة،سيرة ذاتية،مغامرة،خيال علمي،أسطورة"},
+"الحيوانات والطبيعة":{"البرية":"أسد،نمر،فيل،زرافة،ذئب،ثعلب،دب،غزال،كنغر،قرد،فهد،ضبع","الطيور":"نسر،صقر،ببغاء،حمامة،بومة،بطريق،نعامة،طاووس،لقلق،بجعة،نورس","البحرية":"دلفين،قرش،أخطبوط،حوت،سلحفاة بحرية،قنديل البحر،فرس البحر،نجم البحر،سلطعون،فقمة","الحشرات":"نحلة،فراشة،نملة،بعوضة،ذبابة،خنفساء،يعسوب،جرادة،صرصور،دبور","النباتات":"زيتون،صنوبر،بلوط،نخلة،صبار،ورد،ياسمين،نعناع،ريحان،قمح،أرز"},
+"الحياة اليومية":{"المدرسة":"مدرسة،جامعة،مختبر،مكتبة،امتحان،دفتر،قلم،سبورة،حقيبة،ممحاة،مسطرة","الأماكن":"مطار،مستشفى،محطة قطار،متحف،حديقة،ملعب،مركز تجاري،مخبز،مطعم،فندق،مرفأ","الأجهزة":"ميكروويف،خلاط،محمصة،مكنسة،غلاية،مكيف،غسالة صحون،مكواة،آلة قهوة،مروحة","الهوايات":"تصوير،زراعة،طبخ،رسم،قراءة،صيد السمك،تطريز،تخييم،كتابة،بستنة،شطرنج"},
+"الاقتصاد والأعمال":{"المال":"عملة،مصرف،بطاقة ائتمان،قرض،فائدة،وديعة،شيك،نقد،ميزانية،سعر صرف،صراف آلي","التجارة":"متجر،سوق،تصدير،استيراد،مخزون،فاتورة،زبون،مورد،توصيل،مبيعات،تجارة إلكترونية","الشركات":"شركة ناشئة،مدير،موظف،اجتماع،مكتب،مساهم،رأس مال،خطة عمل،تسويق،إدارة","الاقتصاد":"التضخم،البطالة،العرض،الطلب،الركود،الناتج المحلي،الضرائب،الاستثمار،الإنتاج،المنافسة"},
+"الرياضة":{"كرة القدم":"حارس مرمى،حكم،ركلة جزاء،تسلل،ملعب،كأس،مدرب،مهاجم،مدافع،ركنية،هدف","فردية":"تنس،سباحة،ملاكمة،جودو،جمباز،تزلج،غولف،مبارزة،ركوب الخيل،دراجات","جماعية":"كرة سلة،كرة طائرة،كرة يد،رجبي،هوكي،كرة ماء،بيسبول،كريكيت","المعدات":"مضرب،كرة،قفازات،خوذة،حذاء رياضي،شبكة،صافرة،لوح تزلج،دراجة"},
+"الغذاء والمشروبات":{"الفواكه":"تفاح،موز،برتقال،مانجو،أناناس،عنب،رمان،خوخ،كرز،بطيخ،كيوي،فراولة","الخضروات":"بطاطا،طماطم،خيار،جزر،باذنجان،كوسا،بروكلي،قرنبيط،سبانخ،خس،فلفل","المشروبات":"قهوة،شاي،عصير برتقال،حليب،ليمونادة،كاكاو،ماء،يانسون،نعناع،قرفة","الحلويات":"بقلاوة،كنافة،معمول،قطايف،مهلبية،دونات،كعكة،بسكويت،تيراميسو،براونيز"},
+"العمارة والهندسة":{"المباني":"ناطحة سحاب،قلعة،قصر،مسجد،كنيسة،معبد،جسر،متحف،مسرح،ملعب،مصنع","المواد":"إسمنت،حديد،خشب،زجاج،رخام،طوب،حجر،ألمنيوم،بلاط،جبس،نحاس","العناصر":"قوس،عمود،قبة،نافذة،شرفة،درج،سقف،واجهة،ممر،بوابة،مئذنة","المشاريع":"نفق،سد،طريق سريع،رافعة،توربين،مصعد،سكة حديد،محطة طاقة"},
+"اللغة والتواصل":{"التواصل":"رسالة،بريد إلكتروني،مكالمة،محادثة،مؤتمر فيديو،إشارة،صحيفة،إذاعة،تلفاز،منشور،مدونة","اللغات":"العربية،الإنجليزية،الإسبانية،الصينية،الروسية،الألمانية،اليابانية،التركية،الإيطالية،البرتغالية","الكتابة":"قلم حبر،لوحة مفاتيح،مخطوطة،مقال،عنوان،فقرة،مسودة،توقيع،ترجمة،تحرير","الأدب":"استعارة،تشبيه،قافية،قصيدة،مجاز،حوار،راوٍ،حبكة،شخصية،مقدمة،خاتمة"},
+"الطقس والبيئة":{"الطقس":"برق،رعد،إعصار،عاصفة،ضباب،ندى،صقيع،قوس قزح،ثلج،رياح موسمية","البيئة":"إعادة التدوير،تلوث الهواء،احتباس حراري،طاقة شمسية،طاقة الرياح،محمية،انقراض،تنوع حيوي","الطاقة":"نفط،غاز طبيعي،فحم،طاقة شمسية،طاقة مائية،نووية،رياح،كتلة حيوية","الكوارث":"زلزال،تسونامي،بركان،انهيار أرضي،جفاف،فيضان،إعصار،عاصفة رملية"},
+"السياسة والمجتمع":{"المؤسسات":"برلمان،حكومة،وزارة،بلدية،محكمة،دستور،رئاسة،مجلس وزراء،سفارة","الدبلوماسية":"معاهدة،منظمة دولية،قمة،حدود،دبلوماسية،مفاوضات،اتفاقية،بعثة","المجتمع":"جمعية،نقابة،مبادرة،متطوع،مؤسسة خيرية،مؤتمر،انتخابات،حملة توعية","القانون":"محكمة،قاضٍ،محامٍ،دستور،قانون،شهادة،عقد،ملكية،استئناف"},
+"السفر والمغامرات":{"التخييم":"خيمة،كيس نوم،مصباح،موقد،حقيبة ظهر،بوصلة،خريطة،حبل،قارورة ماء","السفر":"مطار،تذكرة،قطار،عبّارة،طائرة،حافلة،سيارة أجرة،محطة،ميناء،جواز سفر","المغامرة":"تسلق،غوص،تجديف،سفاري،استكشاف كهف،تزلج،مشي جبلي،منطاد","الإقامة":"فندق،نزل،منتجع،مخيم،شقة فندقية،بيت ضيافة،كوخ"},
+"الأمن والسلامة":{"السلامة":"طفاية حريق،إشارة مرور،خوذة،حزام أمان،إسعاف أولي،مخرج طوارئ،صافرة،سترة عاكسة","الخدمات":"إطفاء،إسعاف،شرطة،دفاع مدني،مركز طوارئ،مستشفى،إنقاذ،مركز مراقبة","المعدات":"قفازات،نظارات حماية،كمامة،خوذة،حذاء واقٍ،سترة نجاة،حبل إنقاذ،حاجز"},
+"الثقافة والأزياء":{"الأزياء التقليدية":"عباءة،ثوب،كوفية،ساري،كيمونو،كِلت،قفطان،دشداشة،طرحة","الحرف":"نسيج،فخار،زجاج منفوخ،تطريز،نقش خشب،سجاد يدوي،صناعة سلال،خط عربي","المناسبات":"مهرجان،كرنفال،معرض،احتفال تراثي،عرض شعبي،موسم حصاد،احتفال وطني"},
+"الرياضيات والأرقام":{"الأشكال":"مثلث،مربع،دائرة،مستطيل،مكعب،كرة،هرم،أسطوانة،مخروط","المفاهيم":"كسر،نسبة،معادلة،متباينة،جذر،دالة،متجه،احتمال،متوسط،مشتقة،تكامل","القياس":"مسطرة،منقلة،فرجار،ميزان،ساعة إيقاف،مقياس حرارة،شريط قياس،مقياس ضغط"},
+"أشياء متنوعة":{"الأشياء الصغيرة":"زر،عملة،دبوس،خرزة،ممحاة،مفتاح،بطارية،مشبك ورق،صدفة،حجر كريم","الشارع":"إشارة مرور،مقعد،عمود إنارة،صندوق بريد،رصيف،نافورة،كشك،موقف سيارات","المكتب":"دباسة،ثاقبة ورق،ملف،ختم،آلة حاسبة،مجلد،مشبك،لوح ملاحظات","الطبيعة":"ريشة،صدفة،حجر،ورقة شجر،غصن،بذرة،زهرة،قطرة ماء"}
+};
+const $=id=>document.getElementById(id), screens=["setup","roles","round","questions","discussion","voting","results","guess","roundResult","final"];
+let G={};
+function show(id){screens.forEach(s=>$(s).classList.toggle("hidden",s!==id));scrollTo(0,0)}
+function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function buildCats(){let box=$("cats");Object.keys(DB).forEach((c,i)=>{let l=document.createElement("label"),x=document.createElement("input");x.type="checkbox";x.checked=true;x.value=c;l.append(x,document.createTextNode(c));box.append(l)})}
+buildCats();$("catMode").onchange=()=>$("cats").classList.toggle("hidden",$("catMode").value!=="pick");
+function start(){
+let n=+$("n").value,s=+$("spies").value,r=+$("rounds").value,names=$("names").value.split("\n").map(x=>x.trim()).filter(Boolean);
+if(!names.length)names=Array.from({length:n},(_,i)=>"اللاعب "+(i+1));
+if(n<3||n>20||s<1||s>=n||names.length!==n){$("err").textContent="تحقق من عدد اللاعبين والأسماء والجواسيس.";return}
+let cats=$("catMode").value==="all"?Object.keys(DB):[...$("cats").querySelectorAll("input:checked")].map(x=>x.value);
+if(!cats.length){$("err").textContent="اختر فئة واحدة على الأقل.";return}
+let pool=[];cats.forEach(c=>Object.entries(DB[c]).forEach(([sub,raw])=>raw.split("،").forEach(word=>pool.push({cat:c,sub,word}))));
+pool=[...new Map(pool.map(x=>[x.word,x])).values()];
+if(pool.length<r){$("err").textContent="الكلمات المتاحة لا تكفي لعدد الجولات.";return}
+G={players:names.map((name,id)=>({name,id,active:true})),spyCount:s,rounds:r,round:0,pool:shuffle(pool),used:[],scores:{spy:0,citizen:0}};
+$("err").textContent="";newRound()
+}
+function newRound(){
+G.round++;if(G.round>G.rounds){finish();return}
+let p=G.pool.filter(x=>!G.used.includes(x.word));G.secret=p[0];G.used.push(G.secret.word);
+let active=G.players.filter(x=>x.active).map(x=>x.id);G.spies=shuffle(active).slice(0,G.spyCount);
+G.roleOrder=shuffle(active);G.roleI=0;G.eliminated=[];G.votePool=null;
+$("roundHead").textContent="الجولة "+G.round+" من "+G.rounds;
+$("catName").textContent=G.secret.cat;$("subName").textContent=G.secret.sub;$("secret").textContent=G.secret.word;
+show("roles");roleRender()
+}
+function roleRender(){let id=G.roleOrder[G.roleI];$("rname").textContent=G.players[id].name;$("rc").textContent="اللاعب "+(G.roleI+1)+" من "+G.roleOrder.length;$("rp").style.width=G.roleI/G.roleOrder.length*100+"%";$("reveal").classList.add("hidden");$("showRole").classList.remove("hidden");$("nextRole").classList.add("hidden")}
+function revealRole(){let spy=G.spies.includes(G.roleOrder[G.roleI]);$("rtitle").textContent=spy?"🕵️ أنت الجاسوس":"🟢 أنت لاعب عادي";$("rinfo").textContent=spy?"لا تعرف أي معلومة عن الفئة أو الموضوع أو الكلمة. استنتجها من الحوار.":"الكلمة السرية: "+G.secret.word+" — لا تكشفها مباشرة.";$("reveal").classList.remove("hidden");$("showRole").classList.add("hidden");$("nextRole").classList.remove("hidden")}
+function roleNext(){if(++G.roleI>=G.roleOrder.length)show("round");else roleRender()}
+function questionsStart(){let ids=shuffle(G.players.filter(x=>x.active).map(x=>x.id));G.qs=ids.map((id,i)=>({a:id,t:ids[(i+1)%ids.length]}));G.qi=0;show("questions");questionRender()}
+function questionRender(){let q=G.qs[G.qi];$("asker").textContent=G.players[q.a].name;$("target").textContent=G.players[q.t].name;$("qc").textContent="السؤال "+(G.qi+1)+" من "+G.qs.length;$("qp").style.width=G.qi/G.qs.length*100+"%"}
+function questionNext(){if(++G.qi>=G.qs.length)show("discussion");else questionRender()}
+function voteStart(revote){G.voters=shuffle(G.players.filter(x=>x.active).map(x=>x.id));G.vi=0;G.votes=[];if(!revote)G.votePool=G.voters.slice();show("voting");voteRender()}
+function voteRender(){let voter=G.voters[G.vi];$("voter").textContent="دور: "+G.players[voter].name;$("vc").textContent="تصويت "+(G.vi+1)+" من "+G.voters.length;$("vp").style.width=G.vi/G.voters.length*100+"%";$("ve").textContent="";G.pick=null;let box=$("voteOptions");box.innerHTML="";G.votePool.filter(id=>id!==voter&&G.players[id].active).forEach(id=>{let b=document.createElement("button");b.className="choice";b.textContent=G.players[id].name;b.onclick=()=>{box.querySelectorAll("button").forEach(x=>x.classList.remove("sel"));b.classList.add("sel");G.pick=id};box.append(b)})}
+function voteSubmit(){if(G.pick==null){$("ve").textContent="اختر لاعباً أولاً.";return}G.votes.push({by:G.voters[G.vi],to:G.pick});if(++G.vi<G.voters.length)voteRender();else voteResults()}
+function voteResults(){show("results");let tally={};G.votes.forEach(v=>tally[v.to]=(tally[v.to]||0)+1);let sorted=Object.entries(tally).map(([id,n])=>({id:+id,n})).sort((a,b)=>b.n-a.n),max=sorted[0].n,leaders=sorted.filter(x=>x.n===max);$("resultList").innerHTML=sorted.map(x=>'<div class="row"><span>'+G.players[x.id].name+'</span><b>'+x.n+' صوت</b></div>').join("");$("tie").classList.toggle("hidden",leaders.length===1);$("revote").classList.toggle("hidden",leaders.length===1);$("confirm").classList.add("hidden");$("continue").classList.add("hidden");if(leaders.length>1)G.votePool=leaders.map(x=>x.id);else{G.accused=leaders[0].id;$("accused").textContent="المشتبه به: "+G.players[G.accused].name;$("confirm").classList.remove("hidden")}}
+function accuse(yes){$("confirm").classList.add("hidden");if(!yes||!G.spies.includes(G.accused)){endRound("spy","تم اتهام لاعب غير جاسوس. فاز الجواسيس.");return}
+G.players[G.accused].active=false;G.eliminated.push(G.accused);
+let alive=G.spies.filter(id=>G.players[id].active);
+if(alive.length===0){endRound("citizen","تم كشف جميع الجواسيس.");return}
+if(G.spyCount===1){spyGuess(G.accused);return}
+$("continue").classList.remove("hidden");$("resultList").insertAdjacentHTML("beforeend",'<div class="note good">تم كشف جاسوس. لا يزال هناك جاسوس آخر.</div>')
+}
+function spyGuess(id){G.guesser=id;$("spyName").textContent=G.players[id].name;let wrong=shuffle(G.pool.filter(x=>x.word!==G.secret.word)).slice(0,3).map(x=>x.word);G.guess=shuffle([G.secret.word,...wrong]);G.guessPick=null;$("guessBtn").disabled=true;let box=$("guessOptions");box.innerHTML="";G.guess.forEach(w=>{let b=document.createElement("button");b.className="choice";b.textContent=w;b.onclick=()=>{box.querySelectorAll("button").forEach(x=>x.classList.remove("sel"));b.classList.add("sel");G.guessPick=w;$("guessBtn").disabled=false};box.append(b)});show("guess")}
+function guessSubmit(){if(G.guessPick===G.secret.word)endRound("spy","خمن الجاسوس الكلمة الصحيحة وفاز فريق الجواسيس.");else endRound("citizen","أخطأ الجاسوس في التخمين. فاز اللاعبون العاديون.")}
+function endRound(winner,msg){G.scores[winner]++;$("winnerTitle").textContent=winner==="spy"?"🕵️ فوز الجواسيس":"🟢 فوز اللاعبين العاديين";$("winnerInfo").innerHTML="<p>"+msg+"</p><hr><p>الفئة: "+G.secret.cat+"</p><p>الموضوع الفرعي: "+G.secret.sub+"</p><p>الكلمة: "+G.secret.word+"</p><p>الجواسيس: "+G.spies.map(id=>G.players[id].name).join("، ")+"</p>";show("roundResult")}
+function roundNext(){if(G.round>=G.rounds){finish();return}G.players.forEach(p=>p.active=true);newRound()}
+function finish(){$("finalInfo").innerHTML="<div class='note'><p>فوز الجواسيس: <b>"+G.scores.spy+"</b> جولات</p><p>فوز اللاعبين العاديين: <b>"+G.scores.citizen+"</b> جولات</p></div><div class='big'>"+(G.scores.spy>G.scores.citizen?"فاز الجواسيس!":G.scores.spy<G.scores.citizen?"فاز اللاعبون العاديون!":"تعادل!")+"</div>";show("final")}
+</script>
+</body></html>
